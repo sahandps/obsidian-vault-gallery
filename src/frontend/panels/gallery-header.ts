@@ -11,6 +11,10 @@ export interface HeaderHost {
   refresh(): void;
   /** Called after files were imported, with the new paths. */
   imported(paths: string[]): void;
+  /** True in the narrow layout, where the folder pane is a drawer. */
+  isNarrow(): boolean;
+  drawerOpen(): boolean;
+  toggleDrawer(): void;
 }
 
 /** Title bar: folder pane toggle, file counter, Add media, settings and refresh. */
@@ -49,12 +53,13 @@ export class GalleryHeader {
   }
 
   applySettings(): void {
-    const collapsed = this.plugin.data.sidebarCollapsed;
-    this.sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
-    this.sidebarToggle.title = collapsed ? 'Show folder pane' : 'Hide folder pane';
+    const open = this.host.isNarrow() ? this.host.drawerOpen() : !this.plugin.data.sidebarCollapsed;
+    this.sidebarToggle.setAttribute('aria-expanded', String(open));
+    this.sidebarToggle.title = open ? 'Hide folder pane' : 'Show folder pane';
   }
 
   private toggleSidebar(): void {
+    if (this.host.isNarrow()) { this.host.toggleDrawer(); return; }
     const previous = this.plugin.data.sidebarCollapsed;
     this.plugin.data.sidebarCollapsed = !previous;
     this.plugin.applyViewSettings();

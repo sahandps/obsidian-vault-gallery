@@ -45,6 +45,10 @@ export class GalleryView extends ItemView {
   private inImmich = false;
   private immichAlbums: ImmichAlbum[] = [];
   private immichAlbum: string | null = null;
+  private backdrop!: HTMLElement;
+  private narrow = false;
+  private narrowObserver?: ResizeObserver;
+  private stylesTimer?: number;
 
   constructor(leaf: WorkspaceLeaf, private plugin: MediaHubPlugin) { super(leaf); }
   getViewType(): string { return VIEW_TYPE; }
@@ -54,14 +58,22 @@ export class GalleryView extends ItemView {
   async onOpen(): Promise<void> {
     const root = this.contentEl;
     root.replaceChildren();
+    root.classList.remove('vg-narrow', 'vg-drawer-open');
     root.classList.add('vg-root');
     root.tabIndex = -1;
+    this.narrow = false;
     this.sidebar = new FolderSidebar(root, this.sidebarHost());
+    this.backdrop = el(root, 'div', 'vg-backdrop');
+    this.backdrop.hidden = true;
+    this.backdrop.addEventListener('click', () => this.setDrawer(false));
     const main = this.main = el(root, 'main', 'vg-main');
     this.header = new GalleryHeader(main, this.app, this.plugin, {
       sidebarId: this.sidebar.element.id,
       refresh: () => this.inImmich ? this.refreshImmich() : this.refresh(),
       imported: paths => this.showImported(paths),
+      isNarrow: () => this.narrow,
+      drawerOpen: () => this.drawerOpen(),
+      toggleDrawer: () => this.setDrawer(!this.drawerOpen()),
     });
     this.localContent = el(main, 'div', 'vg-vault-content');
     this.filterBar = new FilterBar(this.localContent, this.plugin, this.filterBarHost());
@@ -78,9 +90,15 @@ export class GalleryView extends ItemView {
     this.applySettings();
     this.registerDomEvent(root, 'keydown', event => this.handleKey(event));
     this.refresh();
+    this.watchWidth();
+    this.stylesTimer = this.contentEl.ownerDocument.defaultView?.setTimeout(() => this.checkStyles(), 3000);
   }
 
   async onClose(): Promise<void> {
+    this.narrowObserver?.disconnect();
+    this.narrowObserver = undefined;
+    this.contentEl.ownerDocument.defaultView?.clearTimeout(this.stylesTimer);
+    this.stylesTimer = undefined;
     this.immich?.close();
     this.immich = undefined; this.inImmich = false; this.immichAlbums = []; this.immichAlbum = null;
     this.preview?.dispose();
@@ -135,10 +153,56 @@ export class GalleryView extends ItemView {
     this.header.setVault();
   }
 
+  /** Warns when the stylesheet did not load, which leaves the gallery unstyled. */
+  private checkStyles(): void {
+    const view = this.contentEl.ownerDocument.defaultView;
+    if (!view || !this.contentEl.isConnected) return;
+    if (view.getComputedStyle(this.contentEl).getPropertyValue('--vg-styles').trim() === '') {
+      new Notice('Media Hub styles did not load. Turn the plugin off and on again, or reinstall it.');
+    }
+  }
+
+  private watchWidth(): void {
+    const view = this.contentEl.ownerDocument.defaultView;
+    if (view && typeof view.ResizeObserver === 'function') {
+      this.narrowObserver = new view.ResizeObserver(() => this.measureWidth());
+      this.narrowObserver.observe(this.contentEl);
+    }
+    this.measureWidth();
+  }
+
+  private measureWidth(): void {
+    const width = this.contentEl.clientWidth;
+    // A background tab measures 0; keep the current layout until it is shown.
+    if (width > 0) this.setNarrow(width <= 600);
+  }
+
+  /** Narrow layout: the folder pane becomes an overlay drawer that starts closed. */
+  private setNarrow(narrow: boolean): void {
+    if (narrow === this.narrow) return;
+    this.narrow = narrow;
+    this.contentEl.classList.toggle('vg-narrow', narrow);
+    this.applySidebarVisibility();
+    this.setDrawer(false);
+  }
+
+  /** Opens or closes the transient drawer. It is never saved. */
+  private setDrawer(open: boolean): void {
+    this.contentEl.classList.toggle('vg-drawer-open', open && this.narrow);
+    this.backdrop.hidden = !this.drawerOpen();
+    this.header.applySettings();
+  }
+
+  private drawerOpen(): boolean { return this.contentEl.classList.contains('vg-drawer-open'); }
+
+  private applySidebarVisibility(): void {
+    this.sidebar.element.hidden = !this.narrow && this.plugin.data.sidebarCollapsed;
+  }
+
   applySettings(): void {
     if (!this.sidebar) return;
     const data = this.plugin.data;
-    this.sidebar.element.hidden = data.sidebarCollapsed;
+    this.applySidebarVisibility();
     this.header.applySettings();
     this.filterBar.setThumbnailSize(data.thumbnailSize);
     this.contentEl.dataset.fit = data.thumbnailFit;
@@ -213,6 +277,7 @@ export class GalleryView extends ItemView {
   }
 
   private handleKey(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.drawerOpen()) { this.setDrawer(false); event.preventDefault(); return; }
     if (this.inImmich) return;
     const target = event.target as HTMLElement;
     if (target.matches('input:not([type="checkbox"]), textarea, select, [contenteditable="true"], video, audio')) return;
@@ -265,15 +330,16 @@ export class GalleryView extends ItemView {
     const redraw = () => { this.renderSidebar(); this.applyFilters(); };
     return {
       collections: () => this.plugin.data.collections,
-      showImmich: (album: string | null) => this.showImmich(album),
+      showImmich: (album: string | null) => { this.setDrawer(false); this.showImmich(album); },
       showAllMedia: () => {
+        this.setDrawer(false);
         this.showVault();
         Object.assign(this.filters, { folder: null, collection: null, kind: 'all', tag: '', query: '' });
         this.filterBar.setQuery(''); resetSelection(); redraw();
       },
-      showFolder: (path: string) => { this.showVault(); Object.assign(this.filters, { folder: path, collection: null }); resetSelection(); redraw(); },
-      showCollection: (id: string) => { this.showVault(); Object.assign(this.filters, { collection: id, folder: null }); redraw(); },
-      newCollection: () => { this.showVault(); redraw(); this.openCollections([]); },
+      showFolder: (path: string) => { this.setDrawer(false); this.showVault(); Object.assign(this.filters, { folder: path, collection: null }); resetSelection(); redraw(); },
+      showCollection: (id: string) => { this.setDrawer(false); this.showVault(); Object.assign(this.filters, { collection: id, folder: null }); redraw(); },
+      newCollection: () => { this.setDrawer(false); this.showVault(); redraw(); this.openCollections([]); },
     };
   }
 

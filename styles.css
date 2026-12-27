@@ -1,5 +1,6 @@
 .workspace-leaf-content .view-content.vg-root, .vg-root {
   --vg-card-size: 220px;
+  --vg-styles: 1;
   --vg-accent: var(--interactive-accent);
   --vg-border: var(--background-modifier-border);
   --vg-muted: var(--text-muted);
@@ -84,16 +85,33 @@
 .vg-root .vg-save { width: 100%; font-size: 11px; margin-top: 14px; }
 .vg-root .vg-open-file { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; background: transparent; font-size: 10px; color: var(--vg-muted); border: 0; margin-top: 10px; }
 .vg-main { container-type: inline-size; }
-@media (max-width: 650px) {
-  .vg-sidebar { width: 145px; flex-basis: 145px; padding-left: 6px; padding-right: 6px; }
-  .vg-brand { font-size: 11px; gap: 6px; }
-  .vg-header { padding: 22px 16px; }
-  .vg-header h1 { font-size: 23px; }
-  .vg-tabs { gap: 15px; padding: 0 16px; }
-  .vg-toolbar { padding: 14px 16px; }
-  .vg-scroll { padding: 0 16px 24px; }
-  .vg-counter, .vg-sidebar-footer { display: none; }
+/* Narrow layout (the gallery is 600px wide or less): the folder pane is an overlay drawer. */
+.vg-root.vg-narrow { position: relative; }
+.vg-root.vg-narrow .vg-sidebar {
+  position: absolute; top: 0; bottom: var(--view-bottom-spacing, 0px); left: 0; z-index: 5; flex: none; width: min(280px, 85%);
+  padding-bottom: 16px; box-shadow: 4px 0 16px rgba(0, 0, 0, .25);
+  transform: translateX(-100%); visibility: hidden; transition: transform .2s ease, visibility 0s .2s;
 }
+.vg-root.vg-narrow.vg-drawer-open .vg-sidebar { transform: none; visibility: visible; transition-delay: 0s; }
+.vg-root.vg-narrow .vg-backdrop { position: absolute; inset: 0; z-index: 4; background: rgba(0, 0, 0, .4); }
+.vg-root.vg-narrow .vg-folder { min-height: 44px; }
+.vg-root.vg-narrow .vg-header { flex-wrap: nowrap; align-items: center; gap: 8px; padding: 10px 12px; }
+.vg-root.vg-narrow .vg-header-heading { min-width: 0; }
+.vg-root.vg-narrow .vg-header h1 { margin: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vg-root.vg-narrow .vg-header-actions { width: auto; flex: 0 0 auto; gap: 8px; }
+.vg-root.vg-narrow .vg-eyebrow, .vg-root.vg-narrow .vg-counter, .vg-root.vg-narrow .vg-import-status:empty, .vg-root.vg-narrow .vg-sidebar-footer { display: none; }
+.vg-root.vg-narrow .vg-tabs { gap: 16px; padding: 0 12px; scrollbar-width: none; }
+.vg-root.vg-narrow .vg-tabs::-webkit-scrollbar { display: none; }
+.vg-root.vg-narrow .vg-toolbar { padding: 10px 12px; gap: 8px; }
+.vg-root.vg-narrow .vg-toolbar .vg-search { flex: 0 0 100%; min-width: 0; }
+.vg-root.vg-narrow .vg-toolbar .vg-select { flex: 1 1 0; max-width: none; min-width: 0; }
+.vg-root.vg-narrow .vg-sizing { display: none; }
+/* Obsidian can set this spacing to a unitless 0, which is invalid inside calc(). */
+.vg-root.vg-narrow .vg-scroll { padding: 0 12px 24px; margin-bottom: var(--view-bottom-spacing, 0px); }
+.vg-root.vg-narrow .vg-grid { grid-template-columns: repeat(auto-fill, minmax(min(var(--vg-card-size), calc(50% - 4px)), 1fr)); gap: 8px; }
+.vg-root.vg-narrow .vg-card-info { padding: 7px 8px; }
+.vg-root.vg-narrow .vg-card-name { font-size: 11px; }
+@media (prefers-reduced-motion: reduce) { .vg-root.vg-narrow .vg-sidebar { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .vg-root .vg-card { transition: none; }
 .vg-root .vg-scroll { scroll-behavior: auto; } }
 
@@ -118,7 +136,7 @@
   .vg-header-actions { width: 100%; justify-content: flex-end; gap: 8px; }
   .vg-header h1 { font-size: 23px; }
 }
-.vg-settings-row { display: block; }
+.vg-settings-row, .setting-item.vg-settings-row { display: block; }
 
 .vg-root .vg-card-open { display: block; width: 100%; height: auto; padding: 0; border: 0; background: transparent; text-align: left; color: inherit; border-radius: 10px; }
 .vg-root .vg-card[data-previewed="true"] { border-color: var(--vg-accent); }

@@ -11,7 +11,7 @@ const GalleryPlugin = module.exports.default;
 function file(path: string) {
   return { path, name: path.split('/').pop()!, extension: path.split('.').pop()!, parent: { path: path.includes('/') ? path.split('/').slice(0, -1).join('/') : '/' }, stat: { ctime: 1000, mtime: 2000, size: 200 } };
 }
-async function setup(files = [file('Art/photo.jpg'), file('video.mp4'), file('clip.gif'), file('music.mp3'), file('book.pdf')]) {
+async function setup(files = [file('Art/photo.jpg'), file('video.mp4'), file('clip.gif'), file('music.mp3'), file('book.pdf')], options: { width?: number } = {}) {
   const dom = new JSDOM('<div id="gallery"></div>');
   const doc = dom.window.document;
   globalThis.window = dom.window as unknown as Window & typeof globalThis;
@@ -50,6 +50,7 @@ async function setup(files = [file('Art/photo.jpg'), file('video.mp4'), file('cl
   leaf.app = app; plugin.app = app;
   await plugin.onload();
   const view = plugin.factory(leaf); leaf.view = view;
+  if (options.width) Object.defineProperty(leaf.contentEl, 'clientWidth', { configurable: true, value: options.width });
   await view.onOpen();
   const click = (label: string) => {
     const node = doc.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
@@ -619,4 +620,33 @@ test('Immich connects, browses paged media, plays on demand and inserts an authe
     dom.window.close();
     await new Promise<void>((resolve, reject) => router.close(error => error ? reject(error) : resolve()));
   }
+});
+
+test('narrow gallery toggles the folder drawer without changing the saved sidebar setting', async () => {
+  const { doc, plugin, click } = await setup(undefined, { width: 400 });
+  const root = doc.getElementById('gallery')!;
+  const sidebar = doc.querySelector<HTMLElement>('.vg-sidebar')!;
+  const toggle = doc.querySelector<HTMLButtonElement>('[aria-label="Toggle folder pane"]')!;
+  assert.ok(root.classList.contains('vg-narrow'));
+  assert.equal(sidebar.hidden, false);
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  const savesBefore = plugin.saved.length;
+
+  click('Toggle folder pane');
+  assert.ok(root.classList.contains('vg-drawer-open'));
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(doc.querySelector<HTMLElement>('.vg-backdrop')!.hidden, false);
+
+  click('Toggle folder pane');
+  assert.ok(!root.classList.contains('vg-drawer-open'));
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(plugin.data.sidebarCollapsed, false);
+  assert.equal(plugin.saved.length, savesBefore);
+
+  click('Toggle folder pane');
+  click('Art');
+  assert.ok(!root.classList.contains('vg-drawer-open'), 'Choosing a folder closes the drawer.');
+  assert.equal(plugin.data.sidebarCollapsed, false);
+  assert.equal(plugin.saved.length, savesBefore);
+  assert.equal(doc.querySelectorAll('.vg-card').length, 1);
 });

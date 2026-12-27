@@ -13,6 +13,7 @@ export class GallerySettingsTab extends PluginSettingTab {
       name: 'Media import and layout',
       aliases: ['Immich', 'API key', 'Default media folder', 'Thumbnail size', 'Collapse folder pane', 'Thumbnail fit', 'Compact spacing', 'Video thumbnails', 'Default sort order'],
       render: (setting: Setting) => {
+        setting.settingEl.classList.remove('setting-item');
         setting.settingEl.classList.add('vg-settings-row');
         renderSettings(setting.settingEl, this.plugin);
       },
